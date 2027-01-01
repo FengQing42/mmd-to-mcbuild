@@ -1,6 +1,6 @@
 PolyForm Noncommercial License 1.0.0
 
-Required Notice: Copyright 2026 feng-qing-1 (MMD to MC Build)
+Required Notice: Copyright 2026 FengQing42 (MMD to MC Build)
 
 https://polyformproject.org/licenses/noncommercial/1.0.0
 

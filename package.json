@@ -19,17 +19,17 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/feng-qing-1/mmd-to-mcbuild.git"
+    "url": "git+https://github.com/FengQing42/mmd-to-mcbuild.git"
   },
-  "author": "feng-qing-1 (MMD to MC Build)",
+  "author": "FengQing42 (MMD to MC Build)",
   "contributors": [
     "Lucas Dower <https://github.com/LucasDower>（ObjToSchematic 引擎）"
   ],
   "license": "SEE LICENSE IN LICENSE_MMD2MC.txt",
   "bugs": {
-    "url": "https://github.com/feng-qing-1/mmd-to-mcbuild/issues"
+    "url": "https://github.com/FengQing42/mmd-to-mcbuild/issues"
   },
-  "homepage": "https://github.com/feng-qing-1/mmd-to-mcbuild#readme",
+  "homepage": "https://github.com/FengQing42/mmd-to-mcbuild#readme",
   "devDependencies": {
     "@types/adm-zip": "^0.5.0",
     "@types/jest": "^27.4.1",
