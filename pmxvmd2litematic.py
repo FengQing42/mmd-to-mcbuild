@@ -973,11 +973,25 @@ def run_pipeline(pmx, vmd=None, frame=1, height=380, formats='litematic,schem', 
     # 进程退出才交给 Python——1024 格时阶段2 会静默 4 分钟，界面上看着像卡死。
     # 改成 Popen + 读取线程 + 队列：日志逐行回显；主线程用带超时的 get 轮询，
     # 这样体素化期间即使几分钟没有任何输出，超时也能正常触发（阻塞式 readline 会卡死）。
-    proc = subprocess.Popen(['npx', 'ts-node', '--files', './tools/run-headless.ts'],
-                            cwd=OTS_DIR, env=_with_node_path(env),
+    # [2027-01-01] P1-a 打包精简：不再经 npx 启动（npx 要带 npm 的 2000 个文件、每次多一层
+    # 进程启动开销），直接用包内 node 跑 ts-node 的 bin。找不到 node 时退回 npx（老路径兜底）。
+    env = _with_node_path(env)
+    _tsnode = os.path.join(OTS_DIR, 'node_modules', 'ts-node', 'dist', 'bin.js')
+    _node = None
+    if env.get('OTS_NODE_DIR_ACTIVE'):
+        _cand = os.path.join(env['OTS_NODE_DIR_ACTIVE'], 'node.exe')
+        if os.path.isfile(_cand):
+            _node = _cand
+    if not _node:
+        _node = shutil.which('node', path=env.get('PATH', ''))
+    if _node and os.path.isfile(_tsnode):
+        _ots_cmd, _ots_shell = [_node, _tsnode, '--files', './tools/run-headless.ts'], False
+    else:
+        _ots_cmd, _ots_shell = ['npx', 'ts-node', '--files', './tools/run-headless.ts'], True
+    proc = subprocess.Popen(_ots_cmd, cwd=OTS_DIR, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding='utf-8', errors='replace',
-                            shell=True, creationflags=_SUBPROC_FLAGS)
+                            shell=_ots_shell, creationflags=_SUBPROC_FLAGS)
     _q = queue.Queue()
 
     def _pump(pipe):
