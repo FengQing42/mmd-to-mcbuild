@@ -2,7 +2,7 @@ import { Atlas, TAtlasBlock } from './atlas';
 import { AtlasPalette, EFaceVisibility } from './block_assigner';
 import { BlockInfo } from './block_atlas';
 import { ChunkedBufferGenerator, TBlockMeshBufferDescription } from './buffer';
-import { RGBA_255, RGBAUtil } from './colour';
+import { RGBA, RGBA_255, RGBAUtil } from './colour';
 import { AppRuntimeConstants } from './constants';
 import { Ditherer } from './dither';
 import { BlockMeshLighting } from './lighting';
@@ -281,6 +281,36 @@ export class BlockMesh {
 
     public getBlockPalette() {
         return Array.from(this._blocksUsed);
+    }
+
+    /**
+     * [2027-01-01] mmd-to-mcbuild 可编辑映射表：按方块统计用量与平均源色（写「方块映射报告」用）。
+     * 返回按数量从多到少排序的数组；颜色是体素原始采样色（饱和度/抖动之前）的均值。
+     */
+    public getBlockUsage(): Array<{ name: string, count: number, colour: RGBA }> {
+        const usage = new Map<string, { count: number, r: number, g: number, b: number }>();
+        this._blocks.forEach((block) => {
+            const name = block.blockInfo.name;
+            let entry = usage.get(name);
+            if (entry === undefined) {
+                entry = { count: 0, r: 0, g: 0, b: 0 };
+                usage.set(name, entry);
+            }
+            entry.count += 1;
+            entry.r += block.voxel.colour.r;
+            entry.g += block.voxel.colour.g;
+            entry.b += block.voxel.colour.b;
+        });
+        const out: Array<{ name: string, count: number, colour: RGBA }> = [];
+        usage.forEach((entry, name) => {
+            out.push({
+                name: name,
+                count: entry.count,
+                colour: { r: entry.r / entry.count, g: entry.g / entry.count, b: entry.b / entry.count, a: 1.0 },
+            });
+        });
+        out.sort((a, b) => b.count - a.count);
+        return out;
     }
 
     public getVoxelMesh() {

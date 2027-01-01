@@ -45,6 +45,17 @@ function envOverride(): void {
         headlessConfig.voxelise.useMultisampleColouring = true;
         LOG_MAJOR('[OTS_MULTISAMPLE] enabled');
     }
+    // [2027-01-01] mmd-to-mcbuild 可编辑映射表：OTS_PALETTE_CSV 为本次启用的方块清单（逗号分隔）。
+    // 由 pmxvmd2litematic.py 解析 exports\方块映射表.txt 后传入；不设则沿用默认全量色板。
+    const paletteCsv = process.env.OTS_PALETTE_CSV;
+    if (paletteCsv) {
+        const list = paletteCsv.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+            .map((s) => (s.includes(':') ? s : `minecraft:${s}`));
+        if (list.length > 0) {
+            headlessConfig.assign.blockPalette = list;
+            LOG_MAJOR(`[OTS_PALETTE] ${list.length} blocks`);
+        }
+    }
 }
 
 void async function main() {

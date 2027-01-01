@@ -777,7 +777,7 @@ OTS_INFRA_KEYS = ('OTS_DIR', 'OTS_ENGINE_DIR', 'OTS_BLENDER',
 
 OTS_TUNING_KEYS = (
     'OTS_SAT', 'OTS_SAT_FLOOR', 'OTS_MAT_FLOOR', 'OTS_MAT_FLOOR_MATCH', 'OTS_DITHER_MAG',
-    'OTS_AO', 'OTS_ERROR_WEIGHT', 'OTS_MULTISAMPLE',
+    'OTS_AO', 'OTS_ERROR_WEIGHT', 'OTS_MULTISAMPLE', 'OTS_PALETTE_CSV',
     # 色彩一期（方向光）预留：实现后自动纳入剥离范围
     'OTS_LIGHT', 'OTS_LIGHT_AMBIENT', 'OTS_LIGHT_DIR_WEIGHT', 'OTS_LIGHT_DIR',
 )
@@ -797,6 +797,100 @@ def _prepare_ots_env(env, colour='enhance'):
     if colour == 'enhance':
         env.update(COLOUR_ENHANCE_ENV)
     return removed
+
+
+# [2027-01-01] 可编辑映射表：exports\方块映射表.txt 是用户可编辑的「可用方块」清单
+# （每行一个方块，删掉行或在行首加 # 即停用该方块）；引擎只从清单里挑颜色最接近的方块。
+# 文件不存在时自动生成模板（= 默认全量色板），本次按默认转换；每次转换另出一份
+# 「<模型>_方块映射报告.txt」，列出实际用到的方块与源色均值，供对照着改表。
+PALETTE_FILE_NAME = '方块映射表.txt'
+_PALETTE_DEFAULTS = None
+
+
+def _ots_base_dir():
+    """引擎视角的输出基准目录：源码模式 = mmdmc\\，打包版 = 解压目录（都等于 OTS_DIR 的上一级）。"""
+    return os.path.dirname(OTS_DIR)
+
+
+def _default_palette_blocks():
+    """从引擎 res/palettes/all.ts 读取默认色板（与引擎同源，不另存一份清单）。"""
+    global _PALETTE_DEFAULTS
+    if _PALETTE_DEFAULTS is not None:
+        return list(_PALETTE_DEFAULTS)
+    blocks = []
+    try:
+        with open(os.path.join(OTS_DIR, 'res', 'palettes', 'all.ts'), 'r', encoding='utf-8') as f:
+            for raw in f:
+                line = raw.split('//', 1)[0]
+                for name in re.findall(r"'([a-z0-9_]+:[a-z0-9_]+)'", line):
+                    if name not in blocks:
+                        blocks.append(name)
+    except OSError:
+        blocks = []
+    _PALETTE_DEFAULTS = blocks
+    return list(blocks)
+
+
+def _palette_template(blocks):
+    lines = [
+        '# 方块映射表（可编辑）',
+        '# ─────────────────────────────────────────────────────────────',
+        '# 软件转换时只从下面列出的方块里，挑颜色最接近的那一个。',
+        '#   · 不想要某个方块：把那一行删掉，或在行首加 #',
+        '#   · 只想用某几种方块：把其它行全删掉，软件就只在这几种里选',
+        '#   · 每行一个方块名，写成 minecraft:blue_concrete 或 blue_concrete 都行',
+        '#   · 改完保存，重新点「开始转换」即生效（不用重启软件）',
+        '#   · 删得一个不剩会退回默认全量色板；文件弄坏了可以直接删掉，会自动重新生成',
+        '# 同一行 # 后面写的是注释，可以给自己记备注',
+        '# 本次共 %d 个方块' % len(blocks),
+        '',
+    ]
+    lines.extend(blocks)
+    return '\r\n'.join(lines) + '\r\n'
+
+
+def _load_palette(exports_dir, log=print):
+    """读取 exports\\方块映射表.txt，返回 (启用方块列表, 来源, 是否新建模板)。
+    来源：'file'=用户文件生效；'default'=默认全量色板（文件缺失/为空/读不了）。"""
+    path = os.path.join(exports_dir, PALETTE_FILE_NAME)
+    defaults = _default_palette_blocks()
+    if not os.path.exists(path):
+        created = False
+        if defaults:
+            try:
+                os.makedirs(exports_dir, exist_ok=True)
+                with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+                    f.write(_palette_template(defaults))
+                created = True
+            except OSError as e:
+                log(f"[映射表] 写模板失败：{e}")
+        return defaults, 'default', created
+    enabled, seen, bad = [], set(), 0
+    try:
+        with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
+            for raw in f:
+                line = raw.split('#', 1)[0].strip()
+                if not line:
+                    continue
+                for tok in re.split(r'[,\s]+', line):
+                    if not tok:
+                        continue
+                    name = tok if ':' in tok else 'minecraft:' + tok
+                    if not re.match(r'^[a-z0-9_]+:[a-z0-9_]+$', name):
+                        bad += 1
+                        continue
+                    if name not in seen:
+                        seen.add(name)
+                        enabled.append(name)
+    except OSError as e:
+        log(f"[映射表] 读取失败（{e}），本次按默认色板转换")
+        return defaults, 'default', False
+    if bad:
+        log(f"[映射表] 忽略了 {bad} 个无法识别的条目（写法应为 minecraft:xxx 或 xxx）")
+    if not enabled:
+        log("[映射表] 方块映射表.txt 里没有可用的方块，本次按默认色板转换（请检查这个文件）")
+        return defaults, 'default', False
+    return enabled, 'file', False
 
 
 def _clamp_height(height):
@@ -954,6 +1048,15 @@ def run_pipeline(pmx, vmd=None, frame=1, height=380, formats='litematic,schem', 
     _purged = _prepare_ots_env(env, colour)
     if _purged:
         log(f"[环境] 已忽略父进程残留的调参变量：{', '.join(_purged)}（要做实验请改 tools/headless-config.ts）")
+    # [2027-01-01] 可编辑映射表：把用户启用的方块清单交给引擎（不设则引擎用默认全量色板）
+    _exports = os.path.join(_ots_base_dir(), 'exports')
+    _pal_blocks, _pal_src, _pal_created = _load_palette(_exports, log)
+    if _pal_created:
+        log(f"[映射表] 首次生成 exports\\{PALETTE_FILE_NAME}（{len(_pal_blocks)} 个方块全部启用）；可编辑后重新转换生效")
+    elif _pal_src == 'file':
+        log(f"[映射表] exports\\{PALETTE_FILE_NAME} 已启用 {len(_pal_blocks)} 个方块")
+    if _pal_blocks:
+        env['OTS_PALETTE_CSV'] = ','.join(_pal_blocks)
     # [2026-12-12] 大场景要更大的 V8 堆：默认 4GB 在 1024 格就会溢出。
     # 堆外（TypedArray/Buffer）不受此限制，这里只是把堆上限按高度放宽。
     heap_mb, stage_timeout = _ots_resource_budget(height)

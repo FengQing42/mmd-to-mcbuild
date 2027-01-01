@@ -46,10 +46,13 @@ export async function runHeadless(headlessConfig: THeadlessConfig) {
         StatusHandler.Get.dump().clear();
         TIME_END('[TIMER] Voxeliser');
     }
+    // [2027-01-01] mmd-to-mcbuild 可编辑映射表：记下方块用量统计，导出后写成「方块映射报告」
+    let blockUsage: Array<{ name: string, count: number, colour: { r: number, g: number, b: number, a: number } }> = [];
     {
         TIME_START('[TIMER] Assigner');
         LOG_MAJOR('\nAssigning...');
         await worker.assign(headlessConfig.assign);
+        blockUsage = worker.getBlockUsage();
         StatusHandler.Get.dump().clear();
         TIME_END('[TIMER] Assigner');
     }
@@ -120,6 +123,39 @@ export async function runHeadless(headlessConfig: THeadlessConfig) {
                 LOG_MAJOR(`[跳过] ${format} 格式导出失败：${error?.message ?? error}`);
                 LOG_MAJOR(`[跳过] 其余格式不受影响；如需该格式请降低目标高度`);
             }
+        }
+
+        /**
+         * [2027-01-01] mmd-to-mcbuild 可编辑映射表：「颜色 → 方块」映射报告。
+         * 列出本次实际用到的每个方块的源色均值、数量、占比，供用户决定去 exports\方块映射表.txt 删哪些方块。
+         * 只读产品，不回读；每次转换单独一份（uniquePath 自动避让重名）。
+         */
+        try {
+            const totalBlocks = blockUsage.reduce((sum, item) => sum + item.count, 0) || 1;
+            const hexOf = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+            const lines: string[] = [];
+            lines.push('【方块映射报告】' + parsedImport.name);
+            lines.push('生成时间：' + new Date().toLocaleString());
+            lines.push('目标高度：' + headlessConfig.voxelise.size + ' 格　｜　导出格式：' + formats.join('、'));
+            lines.push('可用方块：' + headlessConfig.assign.blockPalette.length + ' 个　｜　总方块数：' + totalBlocks + '　｜　用到的方块：' + blockUsage.length + ' 种');
+            lines.push('');
+            lines.push('说明：左边是体素原始颜色的平均值，右边是最终选中的方块。');
+            lines.push('想换掉某个方块：打开 exports\\方块映射表.txt，把那一行删掉（或在行首加 #），重新转换即可。');
+            lines.push('只留几种想要的方块 = 把其余行全删掉，软件就只在这几种里挑最接近的。');
+            lines.push('');
+            lines.push('颜色均值   方块                                  数量        占比');
+            lines.push('--------   -----------------------------------   ---------   ------');
+            for (const item of blockUsage) {
+                const c = item.colour;
+                const hex = '#' + hexOf(c.r) + hexOf(c.g) + hexOf(c.b);
+                const pct = (item.count / totalBlocks * 100).toFixed(2) + '%';
+                lines.push(hex + '   ' + item.name.padEnd(35, ' ') + '   ' + String(item.count).padStart(9, ' ') + '   ' + pct.padStart(7, ' '));
+            }
+            const reportPath = uniquePath(parsedImport.name + '_方块映射报告', '.txt');
+            fs.writeFileSync(reportPath, '\ufeff' + lines.join('\r\n') + '\r\n', 'utf8');
+            LOG_MAJOR(`Written: ${reportPath}`);
+        } catch (error: any) {
+            LOG_MAJOR(`[映射报告] 写出失败：${error?.message ?? error}`);
         }
         TIME_END('[TIMER] Exporter');
     }

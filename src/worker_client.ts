@@ -171,6 +171,15 @@ export class WorkerClient {
         };
     }
 
+    /**
+     * [2027-01-01] mmd-to-mcbuild 可编辑映射表：取当前 BlockMesh 的方块用量与平均源色（写映射报告用）。
+     * 只有 headless 会调用，GUI 路径不受影响。
+     */
+    public getBlockUsage(): Array<{ name: string, count: number, colour: { r: number, g: number, b: number, a: number } }> {
+        ASSERT(this._loadedBlockMesh !== undefined);
+        return this._loadedBlockMesh.getBlockUsage();
+    }
+
     private _blockMeshChunkIndex = 0;
     //private _blockMeshProgressHandle?: TTaskHandle;
     public renderChunkedBlockMesh(params: RenderNextBlockMeshChunkParams.Input): RenderNextBlockMeshChunkParams.Output {
