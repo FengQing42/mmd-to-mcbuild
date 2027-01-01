@@ -6,3 +6,8 @@ exports/
 !MMD2MCBuild.spec
 dist/
 build/
+
+# [2027-01-01] 方块映射表界面的静态资源：由 gui/build_block_assets.py 生成（图标裁自图集、中文名取自游戏语言文件），
+# 属于游戏资源衍生文件，不入库；打包时从本地生成后放进 dist_build/package/gui/
+gui/block_icons/
+gui/block_names_zh.json

@@ -8,6 +8,7 @@ import os
 import sys
 import base64
 import hashlib
+import json
 import shutil
 import struct
 import tempfile
@@ -38,6 +39,103 @@ else:
     REPO_DIR = os.path.dirname(GUI_DIR)                    # ObjToSchematic\
     ROOT_DIR = os.path.dirname(REPO_DIR)                   # mmdmc\
 EXPORT_DIR = os.path.join(ROOT_DIR, 'exports')
+
+
+# [2027-01-01] 方块映射表（规则）可视化编辑：方块清单来自引擎默认色板（res/palettes/all.ts），
+# 中文名与 16x16 图标随 gui 目录分发（block_names_zh.json / block_icons/<短名>.png）。
+PALETTE_RULES_FORMAT = 'mmdmc-block-rules'
+PALETTE_RULES_VERSION = 1
+
+
+def _block_zh_names():
+    """中文名表 {minecraft:xxx: 中文名}；缺失时返回空 dict（界面退回显示英文短名）。"""
+    try:
+        with open(os.path.join(GUI_DIR, 'block_names_zh.json'), 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _block_catalog():
+    """方块目录 [{id, short, name, icon}]，顺序 = 引擎默认色板顺序。"""
+    try:
+        ids = pipeline._default_palette_blocks()
+    except Exception:
+        ids = []
+    zh = _block_zh_names()
+    out = []
+    for bid in ids:
+        short = bid.split(':', 1)[-1]
+        name = zh.get(bid) or short.replace('_', ' ')
+        has_icon = os.path.isfile(os.path.join(GUI_DIR, 'block_icons', short + '.png'))
+        out.append({'id': bid, 'short': short, 'name': name,
+                    'icon': ('block_icons/%s.png' % short) if has_icon else ''})
+    return out
+
+
+def _clean_rule_list(items, known):
+    """规范化规则列表：补 minecraft: 前缀/统一小写/去重/丢掉写法不合法或不存在的方块名。
+    返回 (有效列表, 无效条目列表[{value, reason}])。"""
+    out, bad, seen = [], [], set()
+    for v in (items or []):
+        if not isinstance(v, str):
+            bad.append({'value': repr(v), 'reason': '不是字符串'})
+            continue
+        name = pipeline.normalize_block_name(v)
+        if not name:
+            bad.append({'value': v, 'reason': '写法无法识别（应为 minecraft:xxx 或 xxx）'})
+            continue
+        if known and name not in known:
+            bad.append({'value': v, 'reason': '不是默认色板里的方块名'})
+            continue
+        if name not in seen:
+            seen.add(name)
+            out.append(name)
+    return out, bad
+
+
+def validate_rules_payload(data, known):
+    """校验导入的规则 JSON：先查字段完整性/类型，再逐条查方块名。
+    返回 {'ok', 'errors': [结构错误], 'invalid': [{field,value,reason}], 'duplicates', 'overlap',
+          'include', 'exclude'}。任何结构错误都视为整份文件不可用（ok=False）。"""
+    if not isinstance(data, dict):
+        return {'ok': False, 'errors': ['文件顶层必须是一个 JSON 对象 { ... }'],
+                'invalid': [], 'duplicates': 0, 'overlap': [], 'include': [], 'exclude': []}
+    errors = []
+    if 'format' not in data:
+        errors.append('缺少字段 format（应为 "%s"）' % PALETTE_RULES_FORMAT)
+    elif data.get('format') != PALETTE_RULES_FORMAT:
+        errors.append('字段 format 不是本软件的规则文件（应为 "%s"，实际为 %r）' % (PALETTE_RULES_FORMAT, data.get('format')))
+    if 'version' not in data:
+        errors.append('缺少字段 version（应为整数 %d）' % PALETTE_RULES_VERSION)
+    else:
+        ver = data.get('version')
+        if isinstance(ver, bool) or not isinstance(ver, int):
+            errors.append('字段 version 必须是整数（实际为 %r）' % (ver,))
+        elif ver < 1 or ver > PALETTE_RULES_VERSION:
+            errors.append('不支持的 version=%s（本版只支持 %d）' % (ver, PALETTE_RULES_VERSION))
+    for key, label in (('include', '仅选择项'), ('exclude', '排除项')):
+        if key not in data:
+            errors.append('缺少字段 %s（%s 列表）' % (key, label))
+        elif not isinstance(data[key], list):
+            errors.append('字段 %s 必须是数组（实际为 %s）' % (key, type(data[key]).__name__))
+    if errors:
+        return {'ok': False, 'errors': errors, 'invalid': [], 'duplicates': 0, 'overlap': [],
+                'include': [], 'exclude': []}
+    str_in = [v for v in data['include'] if isinstance(v, str)]
+    str_ex = [v for v in data['exclude'] if isinstance(v, str)]
+    include, bad_in = _clean_rule_list(data['include'], known)
+    exclude, bad_ex = _clean_rule_list(data['exclude'], known)
+    invalid = [dict(x, field='include') for x in bad_in] + [dict(x, field='exclude') for x in bad_ex]
+    # 重复条目 = 字符串条目数 - 无效字符串数 - 去重后数量（不合法条目已计入 invalid）
+    bad_str_in = sum(1 for x in bad_in if x['reason'] != '不是字符串')
+    bad_str_ex = sum(1 for x in bad_ex if x['reason'] != '不是字符串')
+    dup = max(0, len(str_in) - bad_str_in - len(include)) + max(0, len(str_ex) - bad_str_ex - len(exclude))
+    ex_set = set(exclude)
+    overlap = [x for x in include if x in ex_set]
+    return {'ok': True, 'errors': [], 'invalid': invalid, 'duplicates': dup,
+            'overlap': overlap, 'include': include, 'exclude': exclude}
 
 
 def _cache_root():
@@ -497,6 +595,110 @@ class Api:
         return {'new': new, 'status': status, 'preview': self._preview_status, 'previewCount': pcount,
                 'elapsed': elapsed, 'stage': self._current_stage() if running else '',
                 'jobHeight': self._job_height if running else 0}
+
+    # ---- [2027-01-01] 方块映射表（规则）管理 ----
+    def get_palette_rules(self):
+        """界面打开时取：方块目录 + 当前规则（exports\\方块映射表.txt）+ 统计。"""
+        try:
+            catalog = _block_catalog()
+            ids = [c['id'] for c in catalog]
+            path = os.path.join(EXPORT_DIR, pipeline.PALETTE_FILE_NAME)
+            include, exclude, exists = [], [], os.path.exists(path)
+            if exists:
+                try:
+                    with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
+                        rules = pipeline.parse_palette_text(f.read(), set(ids) if ids else None)
+                    include, exclude = rules['include'], rules['exclude']
+                except OSError:
+                    pass
+            # 仅选择项列出全部方块 = 等于没限制：归一成空列表，界面显示为「未限制」
+            if include and ids and len(include) == len(ids):
+                include = []
+            eff = pipeline.effective_palette({'include': include, 'exclude': exclude}, ids)
+            return {'ok': True, 'catalog': catalog, 'include': include, 'exclude': exclude,
+                    'effective': len(eff), 'total': len(ids), 'exists': exists, 'path': path,
+                    'format': PALETTE_RULES_FORMAT, 'version': PALETTE_RULES_VERSION}
+        except Exception as e:
+            return {'ok': False, 'msg': '%s: %s' % (type(e).__name__, e)}
+
+    def save_palette_rules(self, include, exclude):
+        """把编辑器里的规则写入 exports\\方块映射表.txt（下一次点「开始转换」即生效）。"""
+        try:
+            ids = [c['id'] for c in _block_catalog()]
+            known = set(ids)
+            inc, bad1 = _clean_rule_list(include, known)
+            exc, bad2 = _clean_rule_list(exclude, known)
+            if inc and ids and len(inc) == len(ids):
+                inc = []          # 全选 = 未限制，存成空段更简洁
+            os.makedirs(EXPORT_DIR, exist_ok=True)
+            path = os.path.join(EXPORT_DIR, pipeline.PALETTE_FILE_NAME)
+            with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+                f.write(pipeline.palette_rules_text(inc, exc, ids))
+            eff = pipeline.effective_palette({'include': inc, 'exclude': exc}, ids)
+            self._log_lines.append(
+                '[映射表] 规则已更新：仅选择 %d 项 / 排除 %d 项 → 本次可用 %d / %d 个方块'
+                % (len(inc), len(exc), len(eff), len(ids)))
+            return {'ok': True, 'include': inc, 'exclude': exc, 'effective': len(eff),
+                    'total': len(ids), 'path': path, 'invalid': bad1 + bad2}
+        except Exception as e:
+            return {'ok': False, 'msg': '%s: %s' % (type(e).__name__, e)}
+
+    def export_palette_rules(self, include, exclude):
+        """把当前规则导出为结构化 JSON 到 exports\\方块映射规则_日期_时间.json。"""
+        try:
+            ids = [c['id'] for c in _block_catalog()]
+            known = set(ids)
+            inc, _ = _clean_rule_list(include, known)
+            exc, _ = _clean_rule_list(exclude, known)
+            data = {
+                'format': PALETTE_RULES_FORMAT,
+                'version': PALETTE_RULES_VERSION,
+                'exportedAt': time.strftime('%Y-%m-%d %H:%M:%S'),
+                'note': 'include=仅选择项（为空表示全部方块可选）；exclude=排除项（优先级更高）。方块名为 minecraft:xxx 格式。',
+                'include': inc,
+                'exclude': exc,
+            }
+            os.makedirs(EXPORT_DIR, exist_ok=True)
+            stamp = time.strftime('%Y%m%d_%H%M%S')
+            path = os.path.join(EXPORT_DIR, '方块映射规则_%s.json' % stamp)
+            n = 2
+            while os.path.exists(path):
+                path = os.path.join(EXPORT_DIR, '方块映射规则_%s_%d.json' % (stamp, n))
+                n += 1
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            return {'ok': True, 'path': path, 'name': os.path.basename(path)}
+        except Exception as e:
+            return {'ok': False, 'msg': '%s: %s' % (type(e).__name__, e)}
+
+    def import_palette_rules(self, path=None):
+        """选择规则 JSON 文件并校验（只校验不落盘）；前端确认后再调 save_palette_rules。
+        path 为空时弹出文件选择框；传入路径主要供自测用。"""
+        try:
+            if not path:
+                result = webview.windows[0].create_file_dialog(
+                    webview.OPEN_DIALOG,
+                    allow_multiple=False,
+                    file_types=('方块映射规则 (*.json)', '所有文件 (*.*)'),
+                )
+                path = result[0] if result else None
+            if not path:
+                return {'ok': False, 'cancelled': True, 'errors': []}
+            if not os.path.isfile(path):
+                return {'ok': False, 'errors': ['文件不存在：%s' % path]}
+            try:
+                with open(path, 'r', encoding='utf-8-sig') as f:
+                    data = json.load(f)
+            except ValueError as e:
+                return {'ok': False, 'errors': ['不是合法的 JSON 文件（%s）' % e]}
+            except OSError as e:
+                return {'ok': False, 'errors': ['读取失败（%s）' % e]}
+            known = set(c['id'] for c in _block_catalog())
+            res = validate_rules_payload(data, known)
+            res['name'] = os.path.basename(path)
+            return res
+        except Exception as e:
+            return {'ok': False, 'errors': ['%s: %s' % (type(e).__name__, e)]}
 
     def open_exports(self):
         os.makedirs(EXPORT_DIR, exist_ok=True)

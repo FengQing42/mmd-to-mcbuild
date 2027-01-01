@@ -799,12 +799,20 @@ def _prepare_ots_env(env, colour='enhance'):
     return removed
 
 
-# [2027-01-01] 可编辑映射表：exports\方块映射表.txt 是用户可编辑的「可用方块」清单
-# （每行一个方块，删掉行或在行首加 # 即停用该方块）；引擎只从清单里挑颜色最接近的方块。
-# 文件不存在时自动生成模板（= 默认全量色板），本次按默认转换；每次转换另出一份
-# 「<模型>_方块映射报告.txt」，列出实际用到的方块与源色均值，供对照着改表。
+# [2027-01-01] 可编辑映射表（可视化规则版）：exports\方块映射表.txt
+#   两类规则：[仅选择] 下的方块是候选范围（留空 = 全部默认方块）；[排除] 下的方块永不使用（优先）。
+#   旧格式（没有区块标题、一行一个方块）仍兼容：所有普通行都算「仅选择」。
+#   文件不存在时自动生成模板（全部方块写在 [仅选择] 下）；每次转换另出一份
+#   「<模型>_方块映射报告.txt」，列出实际用到的方块与源色均值，供对照着改表。
 PALETTE_FILE_NAME = '方块映射表.txt'
+PALETTE_SECTION_INCLUDE = '仅选择'
+PALETTE_SECTION_EXCLUDE = '排除'
 _PALETTE_DEFAULTS = None
+_PALETTE_SECTIONS = {
+    '仅选择': 'include', '仅选择项': 'include', 'include': 'include',
+    '排除': 'exclude', '排除项': 'exclude', 'exclude': 'exclude',
+}
+_BLOCK_NAME_RE = re.compile(r'^[a-z0-9_]+:[a-z0-9_]+$')
 
 
 def _ots_base_dir():
@@ -831,27 +839,113 @@ def _default_palette_blocks():
     return list(blocks)
 
 
-def _palette_template(blocks):
-    lines = [
-        '# 方块映射表（可编辑）',
+def normalize_block_name(tok):
+    """'blue_concrete' / 'Minecraft:Blue_Concrete' → 'minecraft:blue_concrete'；写法不合法返回 None。"""
+    tok = (tok or '').strip().lower()
+    if not tok:
+        return None
+    name = tok if ':' in tok else 'minecraft:' + tok
+    return name if _BLOCK_NAME_RE.match(name) else None
+
+
+def parse_palette_text(text, known=None):
+    """解析映射表文本 → {'include': [...], 'exclude': [...], 'bad': int, 'unknown': [...]}
+    区块标题只认 [仅选择] / [排除]（也接受 include/exclude、仅选择项/排除项 写法）。
+    known 给出时校验方块是否在默认色板里：不在的进 unknown 并丢弃；None 表示不校验。"""
+    include, exclude = [], []
+    seen_in, seen_ex, unknown = set(), set(), []
+    bad = 0
+    section = 'include'
+    for raw in (text or '').splitlines():
+        line = raw.split('#', 1)[0].strip()
+        if not line:
+            continue
+        m = re.match(r'^\[([^\[\]]+)\]$', line)
+        if m:
+            sec = _PALETTE_SECTIONS.get(m.group(1).strip().lower())
+            if sec:
+                section = sec
+            else:
+                bad += 1
+            continue
+        for tok in re.split(r'[,\s]+', line):
+            if not tok:
+                continue
+            name = normalize_block_name(tok)
+            if not name:
+                bad += 1
+                continue
+            if known is not None and name not in known:
+                if name not in unknown:
+                    unknown.append(name)
+                continue
+            if section == 'include':
+                if name not in seen_in:
+                    seen_in.add(name)
+                    include.append(name)
+            else:
+                if name not in seen_ex:
+                    seen_ex.add(name)
+                    exclude.append(name)
+    return {'include': include, 'exclude': exclude, 'bad': bad, 'unknown': unknown}
+
+
+def effective_palette(rules, defaults=None):
+    """规则 → 实际可用方块：仅选择项非空则只从中选（否则全部默认方块），再扣掉排除项。"""
+    if defaults is None:
+        defaults = _default_palette_blocks()
+    base = rules.get('include') or list(defaults)
+    excl = set(rules.get('exclude') or ())
+    return [b for b in base if b not in excl]
+
+
+def _palette_header():
+    return [
+        '# 方块映射表（可编辑；也可以在软件界面点「管理方块映射表」可视化编辑）',
         '# ─────────────────────────────────────────────────────────────',
-        '# 软件转换时只从下面列出的方块里，挑颜色最接近的那一个。',
-        '#   · 不想要某个方块：把那一行删掉，或在行首加 #',
-        '#   · 只想用某几种方块：把其它行全删掉，软件就只在这几种里选',
-        '#   · 每行一个方块名，写成 minecraft:blue_concrete 或 blue_concrete 都行',
+        '# [仅选择] 下面：只从这些方块里挑颜色最接近的；整段留空（或删光）= 全部方块都可选',
+        '# [排除]   下面：永远不用的方块（优先级更高，同时写在两处也会被排除）',
+        '#   · 每行一个方块名，minecraft:blue_concrete 或 blue_concrete 都行，# 后面可写备注',
         '#   · 改完保存，重新点「开始转换」即生效（不用重启软件）',
-        '#   · 删得一个不剩会退回默认全量色板；文件弄坏了可以直接删掉，会自动重新生成',
-        '# 同一行 # 后面写的是注释，可以给自己记备注',
-        '# 本次共 %d 个方块' % len(blocks),
-        '',
+        '#   · 文件弄坏了可以直接删掉，下次转换会自动重新生成模板',
     ]
+
+
+def palette_template(blocks):
+    """首次转换生成的全量模板：全部方块列在 [仅选择] 下，[排除] 为空。"""
+    lines = _palette_header()
+    lines.append('# 当前规则：全部 %d 个方块可选，未排除任何方块' % len(blocks))
+    lines.append('')
+    lines.append('[%s]' % PALETTE_SECTION_INCLUDE)
     lines.extend(blocks)
+    lines.append('')
+    lines.append('[%s]' % PALETTE_SECTION_EXCLUDE)
+    return '\r\n'.join(lines) + '\r\n'
+
+
+def palette_rules_text(include, exclude, defaults=None):
+    """界面保存用：生成带 [仅选择] / [排除] 两段的映射表文本。"""
+    if defaults is None:
+        defaults = _default_palette_blocks()
+    inc = list(include or [])
+    exc = list(exclude or [])
+    eff = len(effective_palette({'include': inc, 'exclude': exc}, defaults))
+    lines = _palette_header()
+    lines.append('# 当前规则：仅选择 %d 项 / 排除 %d 项 / 实际可用 %d / %d 个方块'
+                 % (len(inc), len(exc), eff, len(defaults)))
+    lines.append('')
+    lines.append('[%s]' % PALETTE_SECTION_INCLUDE)
+    lines.extend(inc)
+    lines.append('')
+    lines.append('[%s]' % PALETTE_SECTION_EXCLUDE)
+    lines.extend(exc)
     return '\r\n'.join(lines) + '\r\n'
 
 
 def _load_palette(exports_dir, log=print):
-    """读取 exports\\方块映射表.txt，返回 (启用方块列表, 来源, 是否新建模板)。
-    来源：'file'=用户文件生效；'default'=默认全量色板（文件缺失/为空/读不了）。"""
+    """读取 exports\\方块映射表.txt，返回 (实际可用方块列表, 来源, 是否新建模板)。
+    规则：仅选择项非空→只从其中选；否则全部默认方块可选；再扣掉排除项。
+    来源：'file'=用户文件生效；'default'=默认全量色板（新建/为空/读不了/规则下无可用方块）。"""
     path = os.path.join(exports_dir, PALETTE_FILE_NAME)
     defaults = _default_palette_blocks()
     if not os.path.exists(path):
@@ -860,37 +954,29 @@ def _load_palette(exports_dir, log=print):
             try:
                 os.makedirs(exports_dir, exist_ok=True)
                 with open(path, 'w', encoding='utf-8-sig', newline='') as f:
-                    f.write(_palette_template(defaults))
+                    f.write(palette_template(defaults))
                 created = True
             except OSError as e:
                 log(f"[映射表] 写模板失败：{e}")
         return defaults, 'default', created
-    enabled, seen, bad = [], set(), 0
     try:
         with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
-            for raw in f:
-                line = raw.split('#', 1)[0].strip()
-                if not line:
-                    continue
-                for tok in re.split(r'[,\s]+', line):
-                    if not tok:
-                        continue
-                    name = tok if ':' in tok else 'minecraft:' + tok
-                    if not re.match(r'^[a-z0-9_]+:[a-z0-9_]+$', name):
-                        bad += 1
-                        continue
-                    if name not in seen:
-                        seen.add(name)
-                        enabled.append(name)
+            text = f.read()
     except OSError as e:
         log(f"[映射表] 读取失败（{e}），本次按默认色板转换")
         return defaults, 'default', False
-    if bad:
-        log(f"[映射表] 忽略了 {bad} 个无法识别的条目（写法应为 minecraft:xxx 或 xxx）")
-    if not enabled:
-        log("[映射表] 方块映射表.txt 里没有可用的方块，本次按默认色板转换（请检查这个文件）")
+    rules = parse_palette_text(text, set(defaults) if defaults else None)
+    if rules['bad']:
+        log(f"[映射表] 忽略了 {rules['bad']} 个无法识别的条目（区块标题只认 [仅选择]/[排除]，方块名写成 minecraft:xxx 或 xxx）")
+    if rules['unknown']:
+        _shown = ', '.join(rules['unknown'][:8])
+        _more = ' …' if len(rules['unknown']) > 8 else ''
+        log(f"[映射表] 忽略了 {len(rules['unknown'])} 个不在默认色板里的方块名：{_shown}{_more}")
+    eff = effective_palette(rules, defaults)
+    if not eff:
+        log("[映射表] 当前规则下没有任何可用方块（仅选择项与排除项冲突或被排光），本次按默认全量色板转换")
         return defaults, 'default', False
-    return enabled, 'file', False
+    return eff, 'file', False
 
 
 def _clamp_height(height):
@@ -1052,9 +1138,9 @@ def run_pipeline(pmx, vmd=None, frame=1, height=380, formats='litematic,schem', 
     _exports = os.path.join(_ots_base_dir(), 'exports')
     _pal_blocks, _pal_src, _pal_created = _load_palette(_exports, log)
     if _pal_created:
-        log(f"[映射表] 首次生成 exports\\{PALETTE_FILE_NAME}（{len(_pal_blocks)} 个方块全部启用）；可编辑后重新转换生效")
+        log(f"[映射表] 首次生成 exports\\{PALETTE_FILE_NAME}（{len(_pal_blocks)} 个方块全部可用）；可在界面「管理方块映射表」里编辑")
     elif _pal_src == 'file':
-        log(f"[映射表] exports\\{PALETTE_FILE_NAME} 已启用 {len(_pal_blocks)} 个方块")
+        log(f"[映射表] exports\\{PALETTE_FILE_NAME} 生效：本次可用 {len(_pal_blocks)} 个方块")
     if _pal_blocks:
         env['OTS_PALETTE_CSV'] = ','.join(_pal_blocks)
     # [2026-12-12] 大场景要更大的 V8 堆：默认 4GB 在 1024 格就会溢出。

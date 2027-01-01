@@ -358,6 +358,129 @@
   .btn-ghost:hover { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); }
   .btn-ghost svg { color: var(--accent); }
   .btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ===== [2027-01-01] 方块映射表可视化编辑 ===== */
+  #palOverlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(5, 9, 7, .78); backdrop-filter: blur(6px);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  #palOverlay.show { display: flex; }
+  #palModal {
+    width: min(1180px, 98vw); height: min(800px, 94vh);
+    display: flex; flex-direction: column;
+    background: #0F1714; border: 1px solid var(--line-strong);
+    border-radius: 20px; overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(62,207,142,.08);
+    animation: rise .18s ease-out;
+  }
+  .pal-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
+  .pal-head h2 { font-size: 17px; font-weight: 700; }
+  .pal-sub { font-size: 12px; color: var(--sub); margin-top: 1px; }
+  .pal-stat {
+    font-size: 12.5px; color: var(--accent); background: var(--accent-bg);
+    border: 1px solid var(--accent-border); border-radius: 999px; padding: 4px 12px;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .pal-stat.warn { color: #FBBF24; background: rgba(251,191,36,.10); border-color: rgba(251,191,36,.4); }
+  .pal-tip {
+    margin: 0 18px 8px; padding: 8px 12px; border-radius: 10px;
+    background: rgba(255,255,255,.035); border: 1px solid var(--line);
+    font-size: 12px; color: var(--sub); line-height: 1.6;
+  }
+  .pal-tip b { color: var(--text); font-weight: 600; }
+  .pal-tip .k-inc { color: #93C5FD; font-weight: 600; }
+  .pal-tip .k-exc { color: #FCA5A5; font-weight: 600; }
+  .pal-msg { display: none; margin: 0 18px 8px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; max-height: 130px; overflow-y: auto; }
+  .pal-msg.show { display: block; }
+  .pal-msg.ok { background: var(--accent-bg); border: 1px solid var(--accent-border); color: #CFF5E1; }
+  .pal-msg.warn { background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.35); color: #FDE8B0; }
+  .pal-msg.err { background: var(--danger-bg); border: 1px solid rgba(248,113,113,.4); color: #FECACA; }
+  .pal-msg b { font-weight: 700; }
+  .pal-msg ul { margin: 4px 0 0 18px; padding: 0; }
+  .pal-msg li { word-break: break-all; }
+  .pal-msg code { font-family: Consolas, monospace; font-size: 12px; }
+  .pal-msg-acts { margin-top: 7px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pal-msg-acts button {
+    font-family: inherit; font-size: 12px; cursor: pointer; border-radius: 8px; padding: 4px 12px;
+    border: 1px solid var(--line-strong); background: rgba(255,255,255,.06); color: var(--text);
+  }
+  .pal-msg-acts button:hover { border-color: var(--accent-border); color: var(--accent); }
+  .pal-msg-acts button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #06130C;
+    border: none; font-weight: 700;
+  }
+  .pal-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.12fr 1fr; gap: 12px; padding: 0 16px 10px; }
+  .pal-col { display: flex; flex-direction: column; min-height: 0; background: rgba(255,255,255,.028); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .pal-col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; }
+  .pal-col-head h3 { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .pal-cnt { font-size: 11.5px; color: var(--sub); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pal-search { padding: 0 12px 6px; }
+  .pal-search input {
+    width: 100%; font-family: inherit; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,.28);
+    color: var(--text); padding: 7px 12px; outline: none;
+    -webkit-user-select: text; user-select: text;
+  }
+  .pal-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(62,207,142,.13); }
+  .pal-filters { display: flex; gap: 6px; padding: 0 12px 8px; flex-wrap: wrap; }
+  .pal-filters button {
+    font-family: inherit; font-size: 11.5px; padding: 3px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--sub); cursor: pointer;
+  }
+  .pal-filters button:hover { color: var(--accent); border-color: var(--accent-border); }
+  .pal-filters button.on { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); font-weight: 600; }
+  .pal-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 8px; }
+  .pal-item { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 9px; border: 1px solid transparent; }
+  .pal-item:hover { background: rgba(255,255,255,.045); }
+  .pal-ico { flex: none; width: 22px; height: 22px; border-radius: 4px; image-rendering: pixelated; background: rgba(0,0,0,.35); object-fit: cover; }
+  .pal-names { flex: 1; min-width: 0; line-height: 1.3; -webkit-user-select: text; user-select: text; }
+  .pal-names b { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pal-names span { display: block; font-size: 10.5px; color: var(--sub); font-family: Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pal-badge { flex: none; font-size: 10.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--sub); white-space: nowrap; min-width: 48px; text-align: center; }
+  .pal-badge.on { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); }
+  .pal-badge.inc { background: rgba(96,165,250,.12); border-color: rgba(96,165,250,.45); color: #93C5FD; }
+  .pal-badge.exc { background: var(--danger-bg); border-color: rgba(248,113,113,.45); color: #FCA5A5; }
+  .pal-badge.off { color: #6B7A70; }
+  .pal-tags { flex: none; display: flex; gap: 4px; }
+  .pal-tag {
+    font-family: inherit; font-size: 11px; padding: 2px 8px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--sub); white-space: nowrap;
+  }
+  .pal-tag:hover { color: var(--text); border-color: var(--line-strong); }
+  .pal-tag.inc.on { background: rgba(96,165,250,.16); border-color: rgba(96,165,250,.55); color: #BFDBFE; font-weight: 600; }
+  .pal-tag.exc.on { background: var(--danger-bg); border-color: rgba(248,113,113,.55); color: #FCA5A5; font-weight: 600; }
+  .pal-empty { padding: 16px 12px; font-size: 12px; color: var(--sub); text-align: center; line-height: 1.7; }
+  .pal-rule { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .pal-rule + .pal-rule { border-top: 1px dashed var(--line); }
+  .pal-hint { font-size: 11.5px; color: var(--sub); padding: 0 12px 6px; line-height: 1.45; }
+  .pal-rule-list { padding-top: 0; }
+  .pal-ritem { display: flex; align-items: center; gap: 9px; padding: 5px 6px 5px 8px; border-radius: 9px; }
+  .pal-ritem:hover { background: rgba(255,255,255,.045); }
+  .pal-op {
+    flex: none; width: 24px; height: 24px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--sub);
+    font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  }
+  .pal-op:hover { color: var(--accent); border-color: var(--accent-border); background: var(--accent-bg); }
+  .pal-op.rm:hover { color: var(--danger); border-color: rgba(248,113,113,.5); background: var(--danger-bg); }
+  .pal-link { font-family: inherit; font-size: 11.5px; color: var(--sub); background: none; border: none; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .pal-link:hover { color: var(--danger); background: var(--danger-bg); }
+  .pal-foot { display: flex; align-items: center; gap: 12px; padding: 10px 18px 14px; border-top: 1px solid var(--line); }
+  .pal-foot-info { flex: 1; min-width: 0; }
+  #palEff { font-size: 12.5px; color: var(--text); }
+  #palEff b { color: var(--accent); font-variant-numeric: tabular-nums; }
+  #palEff.zero b { color: var(--danger); }
+  .pal-path { font-size: 10.5px; color: var(--sub); font-family: Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; -webkit-user-select: text; user-select: text; }
+  .pal-foot-btns { display: flex; gap: 8px; align-items: center; flex: none; }
+  .pal-foot-btns .btn-ghost { padding: 7px 14px; font-size: 12.5px; }
+  .pal-dirty { font-size: 11.5px; color: #FBBF24; margin-left: 8px; }
+  #btnPalette { font-size: 12.5px; padding: 5px 14px; border-radius: 999px; }
+  #paletteSummary { font-size: 12px; }
+  #paletteSummary b { color: var(--accent); }
+  .pal-col-head .dot { font-size: 10px; line-height: 1; }
+  .pal-col-head .dot.inc { color: #93C5FD; }
+  .pal-col-head .dot.exc { color: #FCA5A5; }
 </style>
 </head>
 <body>
@@ -467,6 +590,14 @@
         <span class="flabel" id="colorHint">提亮淡色、减少杂色（推荐）</span>
       </div>
       <div class="fmt-row">
+        <span class="flabel">方块映射</span>
+        <button class="btn-ghost" id="btnPalette" title="挑选转换时可用的方块（仅选择项 / 排除项）">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+          管理方块映射表
+        </button>
+        <span class="flabel" id="paletteSummary">读取中…</span>
+      </div>
+      <div class="fmt-row">
         <span class="flabel">输出格式（至少选一）</span>
         <label class="pill-check"><input type="checkbox" id="fmtLitematic" checked><span>.litematic 投影</span></label>
         <label class="pill-check"><input type="checkbox" id="fmtSchem" checked><span>.schem 创世神</span></label>
@@ -506,6 +637,77 @@
     </div>
     <div id="log"></div>
   </div>
+
+<!-- [2027-01-01] 方块映射表可视化编辑弹窗 -->
+<div id="palOverlay" aria-hidden="true">
+  <div id="palModal" role="dialog" aria-modal="true" aria-label="方块映射表">
+    <div class="pal-head">
+      <div>
+        <h2>方块映射表</h2>
+        <div class="pal-sub">挑选转换时可以使用的方块，并区分「仅选择项」与「排除项」</div>
+      </div>
+      <span class="spacer"></span>
+      <span class="pal-stat" id="palStat">—</span>
+      <button class="btn-clear" id="palClose" title="关闭">✕</button>
+    </div>
+    <div class="pal-tip">
+      <b>规则：</b><span class="k-inc">仅选择项</span> 不为空时，只从其中的方块里挑颜色最接近的（留空 = 全部方块可选）；
+      <span class="k-exc">排除项</span> 里的方块永远不用（优先级更高）。改完点「保存并应用」，下次点「开始转换」即生效。
+    </div>
+    <div class="pal-msg" id="palMsg"></div>
+    <div class="pal-body">
+      <section class="pal-col">
+        <div class="pal-col-head">
+          <h3>方块库 <span class="pal-cnt" id="palLibCnt"></span></h3>
+          <span class="spacer"></span>
+        </div>
+        <div class="pal-search">
+          <input type="text" id="palSearch" placeholder="搜索中文名或英文 ID，如：混凝土 / concrete" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="pal-filters" id="palFilters">
+          <button data-f="all" class="on">全部</button>
+          <button data-f="effective">当前可用</button>
+          <button data-f="include">仅选择项</button>
+          <button data-f="exclude">排除项</button>
+          <button data-f="off">未参与</button>
+        </div>
+        <div class="pal-list" id="palCatalog"></div>
+      </section>
+      <section class="pal-col">
+        <div class="pal-rule">
+          <div class="pal-col-head">
+            <h3><span class="dot inc">●</span>仅选择项 <span class="pal-cnt" id="palIncCnt">0</span></h3>
+            <span class="spacer"></span>
+            <button class="pal-link" id="palIncClear" title="清空仅选择项（= 全部方块可选）">清空</button>
+          </div>
+          <div class="pal-hint">不为空时只从这些方块里挑；留空 = 全部方块可选。可上下调整顺序。</div>
+          <div class="pal-list pal-rule-list" id="palIncList"></div>
+        </div>
+        <div class="pal-rule">
+          <div class="pal-col-head">
+            <h3><span class="dot exc">●</span>排除项 <span class="pal-cnt" id="palExcCnt">0</span></h3>
+            <span class="spacer"></span>
+            <button class="pal-link" id="palExcClear" title="清空排除项">清空</button>
+          </div>
+          <div class="pal-hint">这些方块永远不会被选用（即使同时写在仅选择项里也会被排除）。</div>
+          <div class="pal-list pal-rule-list" id="palExcList"></div>
+        </div>
+      </section>
+    </div>
+    <div class="pal-foot">
+      <div class="pal-foot-info">
+        <div id="palEff"></div>
+        <div class="pal-path" id="palPath"></div>
+      </div>
+      <div class="pal-foot-btns">
+        <button class="btn-ghost" id="palImport" title="读取之前导出的规则 JSON 文件">导入规则</button>
+        <button class="btn-ghost" id="palExport" title="把当前规则保存为 JSON 文件">导出规则</button>
+        <button class="btn-ghost" id="palCancel">取消</button>
+        <button class="btn-run" id="palSave" style="width:auto;padding:8px 22px;font-size:13.5px;">保存并应用</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script src="libs/three.min.js"></script>
 <script src="libs/mmdparser.js"></script>
@@ -1144,6 +1346,346 @@
     }
   }
 
+  /* ---------- [2027-01-01] 方块映射表可视化编辑 ---------- */
+  var PAL = {
+    open: false, dirty: false, closeArmed: false, loaded: false,
+    catalog: [], byId: {}, include: [], exclude: [], saved: { include: [], exclude: [] },
+    nodes: {}, filter: 'all', query: '', pendingImport: null
+  };
+
+  function palEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function palEffCount() {
+    var ex = {}; PAL.exclude.forEach(function (x) { ex[x] = 1; });
+    var base = PAL.include.length ? PAL.include : PAL.catalog.map(function (c) { return c.id; });
+    var n = 0; base.forEach(function (x) { if (!ex[x]) n++; });
+    return n;
+  }
+  function palState(id) {
+    if (PAL.exclude.indexOf(id) >= 0) return 'exc';
+    if (PAL.include.length) return PAL.include.indexOf(id) >= 0 ? 'inc' : 'off';
+    return 'on';
+  }
+  function palMsg(type, html) {
+    var el = $('palMsg');
+    el.className = 'pal-msg show ' + type;
+    el.innerHTML = html;
+  }
+  function palMsgHide() {
+    var el = $('palMsg');
+    el.className = 'pal-msg';
+    el.innerHTML = '';
+  }
+  function palSetFilter(f) {
+    PAL.filter = f;
+    Array.prototype.forEach.call($('palFilters').children, function (b) {
+      b.classList.toggle('on', b.dataset.f === f);
+    });
+    palRefresh();
+  }
+  function palUpdateSummary() {
+    var total = PAL.catalog.length;
+    if (!total) { $('paletteSummary').textContent = '未读取到方块清单'; return; }
+    var ex = {}; PAL.saved.exclude.forEach(function (x) { ex[x] = 1; });
+    var base = PAL.saved.include.length ? PAL.saved.include : PAL.catalog.map(function (c) { return c.id; });
+    var n = 0; base.forEach(function (x) { if (!ex[x]) n++; });
+    $('paletteSummary').innerHTML = '当前可用 <b>' + n + '</b> / ' + total + ' 个方块'
+      + (PAL.saved.include.length ? ' · 仅选择 ' + PAL.saved.include.length + ' 项' : '')
+      + (PAL.saved.exclude.length ? ' · 排除 ' + PAL.saved.exclude.length + ' 项' : '');
+  }
+  function palBuildCatalog() {
+    var box = $('palCatalog');
+    var html = [];
+    PAL.catalog.forEach(function (c) {
+      html.push('<div class="pal-item" data-id="' + palEsc(c.id) + '">'
+        + (c.icon ? '<img class="pal-ico" loading="lazy" src="' + palEsc(c.icon) + '" alt="">' : '<span class="pal-ico"></span>')
+        + '<div class="pal-names"><b>' + palEsc(c.name) + '</b><span>' + palEsc(c.id) + '</span></div>'
+        + '<span class="pal-badge"></span>'
+        + '<div class="pal-tags">'
+        + '<button class="pal-tag inc" data-act="include" title="加入 / 移出 仅选择项">仅选</button>'
+        + '<button class="pal-tag exc" data-act="exclude" title="加入 / 移出 排除项">排除</button>'
+        + '</div></div>');
+    });
+    box.innerHTML = html.join('');
+    PAL.nodes = {};
+    PAL.catalog.forEach(function (c) {
+      var row = box.querySelector('.pal-item[data-id="' + c.id + '"]');
+      if (!row) return;
+      PAL.nodes[c.id] = {
+        row: row,
+        badge: row.querySelector('.pal-badge'),
+        bInc: row.querySelector('.pal-tag.inc'),
+        bExc: row.querySelector('.pal-tag.exc')
+      };
+    });
+  }
+  function palRenderRuleList(boxId, list, kind) {
+    var box = $(boxId);
+    var st = box.scrollTop;
+    if (!list.length) {
+      box.innerHTML = '<div class="pal-empty">' + (kind === 'include'
+        ? '还没有条目<br>留空 = 全部 ' + PAL.catalog.length + ' 个方块都可选<br>在左边方块库点「仅选」即可加入'
+        : '还没有条目<br>在左边方块库点「排除」即可加入') + '</div>';
+      return;
+    }
+    var html = [];
+    list.forEach(function (id, i) {
+      var c = PAL.byId[id] || { name: id, icon: '' };
+      html.push('<div class="pal-ritem" data-id="' + palEsc(id) + '" data-list="' + kind + '" data-i="' + i + '">'
+        + (c.icon ? '<img class="pal-ico" src="' + palEsc(c.icon) + '" alt="">' : '<span class="pal-ico"></span>')
+        + '<div class="pal-names"><b>' + palEsc(c.name || id) + '</b><span>' + palEsc(id) + '</span></div>'
+        + '<button class="pal-op" data-act="up" title="上移">↑</button>'
+        + '<button class="pal-op" data-act="down" title="下移">↓</button>'
+        + '<button class="pal-op rm" data-act="remove" title="移除">✕</button></div>');
+    });
+    box.innerHTML = html.join('');
+    box.scrollTop = st;
+  }
+  function palRefresh() {
+    var total = PAL.catalog.length, eff = palEffCount();
+    $('palIncCnt').textContent = PAL.include.length;
+    $('palExcCnt').textContent = PAL.exclude.length;
+    var stEl = $('palStat');
+    stEl.textContent = '实际可用 ' + eff + ' / ' + total;
+    stEl.classList.toggle('warn', eff === 0);
+    var effEl = $('palEff');
+    effEl.innerHTML = '实际可用 <b>' + eff + '</b> / ' + total + ' 个方块'
+      + (PAL.include.length ? '（仅选择项 ' + PAL.include.length + ' 项' : '（未限制仅选择项')
+      + (PAL.exclude.length ? '，排除项 ' + PAL.exclude.length + ' 项）' : '）')
+      + (PAL.dirty ? '<span class="pal-dirty">● 有未保存的修改</span>' : '');
+    effEl.classList.toggle('zero', eff === 0);
+    var q = PAL.query.trim().toLowerCase();
+    var shown = 0;
+    PAL.catalog.forEach(function (c) {
+      var n = PAL.nodes[c.id]; if (!n) return;
+      var st = palState(c.id);
+      var match = !q || c.name.toLowerCase().indexOf(q) >= 0 || c.id.indexOf(q) >= 0;
+      if (match && PAL.filter !== 'all') {
+        if (PAL.filter === 'effective') match = (st === 'on' || st === 'inc');
+        else match = (st === PAL.filter);
+      }
+      n.row.style.display = match ? '' : 'none';
+      if (match) shown++;
+      n.badge.textContent = st === 'on' ? '可用' : st === 'inc' ? '仅选择' : st === 'exc' ? '排除' : '不参与';
+      n.badge.className = 'pal-badge' + (st === 'on' ? ' on' : st === 'inc' ? ' inc' : st === 'exc' ? ' exc' : ' off');
+      n.bInc.classList.toggle('on', PAL.include.indexOf(c.id) >= 0);
+      n.bExc.classList.toggle('on', PAL.exclude.indexOf(c.id) >= 0);
+    });
+    $('palLibCnt').textContent = '显示 ' + shown + ' / ' + total;
+    palRenderRuleList('palIncList', PAL.include, 'include');
+    palRenderRuleList('palExcList', PAL.exclude, 'exclude');
+    $('palSave').disabled = !PAL.dirty;
+    $('palSave').textContent = PAL.dirty ? '保存并应用' : '已保存 ✓';
+    $('palCancel').textContent = (PAL.dirty && PAL.closeArmed) ? '放弃修改' : '取消';
+  }
+  function palLoad() {
+    waitApi(function () {
+      api.get_palette_rules().then(function (r) {
+        if (!r || !r.ok) { palMsg('err', '<b>读取规则失败：</b>' + palEsc((r && r.msg) || '未知错误')); return; }
+        PAL.catalog = r.catalog || [];
+        PAL.byId = {};
+        PAL.catalog.forEach(function (c) { PAL.byId[c.id] = c; });
+        PAL.include = (r.include || []).slice();
+        PAL.exclude = (r.exclude || []).slice();
+        PAL.saved = { include: PAL.include.slice(), exclude: PAL.exclude.slice() };
+        PAL.loaded = true; PAL.dirty = false; PAL.closeArmed = false; PAL.pendingImport = null;
+        $('palPath').textContent = '规则文件：' + (r.path || 'exports\\方块映射表.txt');
+        $('palSearch').value = ''; PAL.query = '';
+        palBuildCatalog();
+        palSetFilter('all');
+        palUpdateSummary();
+      }).catch(function (e) {
+        palMsg('err', '<b>读取规则失败：</b>' + palEsc(String(e)));
+      });
+    });
+  }
+  function palOpen() {
+    $('palOverlay').classList.add('show');
+    PAL.open = true; PAL.closeArmed = false;
+    palMsgHide();
+    palLoad();
+  }
+  function palClose() {
+    if (PAL.dirty && !PAL.closeArmed) {
+      PAL.closeArmed = true;
+      palMsg('warn', '<b>有未保存的修改。</b>点「保存并应用」让规则生效；或再点一次「放弃修改」直接关闭（本次修改将丢弃）。');
+      palRefresh();
+      return;
+    }
+    if (PAL.dirty) {   // 确认放弃：回到已保存状态
+      PAL.include = PAL.saved.include.slice();
+      PAL.exclude = PAL.saved.exclude.slice();
+      PAL.dirty = false;
+    }
+    PAL.closeArmed = false;
+    PAL.open = false;
+    $('palOverlay').classList.remove('show');
+    palMsgHide();
+  }
+  function palToggle(kind, id) {
+    var list = kind === 'include' ? PAL.include : PAL.exclude;
+    var i = list.indexOf(id);
+    var wasEmpty = (PAL.include.length === 0);
+    if (i >= 0) list.splice(i, 1); else list.push(id);
+    PAL.dirty = true; PAL.closeArmed = false;
+    palMsgHide();
+    palRefresh();
+    if (kind === 'include') {
+      if (wasEmpty && PAL.include.length === 1) {
+        palMsg('warn', '<b>已开始使用「仅选择项」：</b>现在只会从这 1 个方块里挑，其余方块变为「不参与」。'
+          + '不想限制就点右侧仅选择项标题旁的「清空」，全部方块立刻恢复可用。');
+      } else if (wasEmpty === false && PAL.include.length === 0) {
+        palMsg('ok', '「仅选择项」已清空：全部方块重新可用（排除项仍然生效）。');
+      }
+    } else if (PAL.exclude.indexOf(id) >= 0 && PAL.exclude.length === 1) {
+      palMsg('warn', '<b>已加入「排除项」：</b>这个方块将永远不会被选用（不受仅选择项影响）。');
+    }
+  }
+  function palRuleClick(e) {
+    var btn = e.target.closest ? e.target.closest('.pal-op') : null;
+    if (!btn) return;
+    var row = btn.closest('.pal-ritem'); if (!row) return;
+    var list = row.dataset.list === 'include' ? PAL.include : PAL.exclude;
+    var i = parseInt(row.dataset.i, 10);
+    var act = btn.dataset.act;
+    if (isNaN(i) || i < 0 || i >= list.length) return;
+    if (act === 'remove') list.splice(i, 1);
+    else if (act === 'up' && i > 0) { var a = list[i - 1]; list[i - 1] = list[i]; list[i] = a; }
+    else if (act === 'down' && i < list.length - 1) { var b = list[i + 1]; list[i + 1] = list[i]; list[i] = b; }
+    PAL.dirty = true; PAL.closeArmed = false;
+    palMsgHide();
+    palRefresh();
+    if (row.dataset.list === 'include' && act === 'remove' && PAL.include.length === 0) {
+      palMsg('ok', '「仅选择项」已清空：全部方块重新可用（排除项仍然生效）。');
+    }
+  }
+  function palSave() {
+    if (!PAL.dirty) return;
+    $('palSave').disabled = true;
+    waitApi(function () {
+      api.save_palette_rules(PAL.include, PAL.exclude).then(function (r) {
+        if (!r || !r.ok) {
+          palMsg('err', '<b>保存失败：</b>' + palEsc((r && r.msg) || '未知错误'));
+          palRefresh();
+          return;
+        }
+        PAL.include = (r.include || []).slice();
+        PAL.exclude = (r.exclude || []).slice();
+        PAL.saved = { include: PAL.include.slice(), exclude: PAL.exclude.slice() };
+        PAL.dirty = false; PAL.closeArmed = false;
+        palRefresh(); palUpdateSummary();
+        var extra = (r.invalid && r.invalid.length) ? '（忽略了 ' + r.invalid.length + ' 个无效条目）' : '';
+        if (r.effective === 0) {
+          palMsg('warn', '<b>已保存，但当前规则下没有任何可用方块</b>（仅选择项与排除项冲突或全被排除）：转换时会自动退回默认全量色板，请调整规则。');
+        } else {
+          palMsg('ok', '<b>已保存并生效：</b>仅选择 ' + r.include.length + ' 项 / 排除 ' + r.exclude.length
+            + ' 项，实际可用 <b>' + r.effective + '</b> / ' + r.total + ' 个方块' + extra
+            + '。下一次点「开始转换」即按新规则挑选方块。'
+            + '<div class="pal-msg-acts"><button data-palact="openExports">打开 exports 文件夹</button><button data-palact="hideMsg">知道了</button></div>');
+        }
+      }).catch(function (e) {
+        palMsg('err', '<b>保存失败：</b>' + palEsc(String(e)));
+        palRefresh();
+      });
+    });
+  }
+  function palExport() {
+    waitApi(function () {
+      api.export_palette_rules(PAL.include, PAL.exclude).then(function (r) {
+        if (!r || !r.ok) { palMsg('err', '<b>导出失败：</b>' + palEsc((r && r.msg) || '未知错误')); return; }
+        palMsg('ok', '<b>已导出规则：</b>exports\\' + palEsc(r.name)
+          + '（结构化 JSON，字段 format / version / include / exclude）'
+          + '<div class="pal-msg-acts"><button data-palact="openExports">打开文件夹</button><button data-palact="hideMsg">知道了</button></div>');
+      }).catch(function (e) { palMsg('err', '<b>导出失败：</b>' + palEsc(String(e))); });
+    });
+  }
+  function palImport() {
+    PAL.pendingImport = null;
+    waitApi(function () {
+      api.import_palette_rules().then(function (r) {
+        if (!r || r.cancelled) return;
+        if (!r.ok) {
+          var errs = (r.errors && r.errors.length ? r.errors : ['未知错误']).map(function (x) {
+            return '<li>' + palEsc(x) + '</li>';
+          }).join('');
+          palMsg('err', '<b>导入失败' + (r.name ? '（' + palEsc(r.name) + '）' : '') + '，文件未通过校验：</b><ul>' + errs + '</ul>');
+          return;
+        }
+        var html = '<b>校验通过：</b>仅选择 ' + r.include.length + ' 项、排除 ' + r.exclude.length + ' 项';
+        if (r.duplicates) html += '，重复条目 ' + r.duplicates + ' 个已合并';
+        html += '。';
+        if (r.invalid && r.invalid.length) {
+          html += '<div style="margin-top:4px;">以下 <b>' + r.invalid.length + ' 个无效条目将被忽略</b>：</div><ul>'
+            + r.invalid.map(function (x) {
+              return '<li>' + (x.field === 'include' ? '仅选择项' : '排除项') + '：<code>' + palEsc(String(x.value))
+                + '</code> — ' + palEsc(x.reason) + '</li>';
+            }).join('') + '</ul>';
+        }
+        if (r.overlap && r.overlap.length) {
+          html += '<div style="margin-top:4px;">同时出现在两组的方块（按规则会被排除）：'
+            + r.overlap.slice(0, 8).map(palEsc).join('、') + (r.overlap.length > 8 ? ' …' : '') + '</div>';
+        }
+        html += '<div class="pal-msg-acts"><button class="primary" data-palact="applyImport">应用到编辑器</button>'
+          + '<button data-palact="cancelImport">取消</button></div>';
+        PAL.pendingImport = { include: r.include.slice(), exclude: r.exclude.slice() };
+        palMsg(r.invalid && r.invalid.length ? 'warn' : 'ok', html);
+      }).catch(function (e) { palMsg('err', '<b>导入失败：</b>' + palEsc(String(e))); });
+    });
+  }
+  function palApplyImport() {
+    if (!PAL.pendingImport) return;
+    PAL.include = PAL.pendingImport.include.slice();
+    PAL.exclude = PAL.pendingImport.exclude.slice();
+    PAL.pendingImport = null;
+    PAL.dirty = true; PAL.closeArmed = false;
+    palRefresh();
+    palMsg('ok', '<b>已载入导入的规则</b>（尚未写入文件）：核对无误后点右下角「保存并应用」才会生效。');
+  }
+
+  $('btnPalette').addEventListener('click', palOpen);
+  $('palClose').addEventListener('click', palClose);
+  $('palCancel').addEventListener('click', palClose);
+  $('palSave').addEventListener('click', palSave);
+  $('palImport').addEventListener('click', palImport);
+  $('palExport').addEventListener('click', palExport);
+  $('palSearch').addEventListener('input', function () { PAL.query = this.value; PAL.closeArmed = false; palRefresh(); });
+  $('palFilters').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (b) palSetFilter(b.dataset.f);
+  });
+  $('palCatalog').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.pal-tag') : null;
+    if (!btn) return;
+    var row = btn.closest('.pal-item'); if (!row) return;
+    palToggle(btn.dataset.act, row.dataset.id);
+  });
+  $('palIncList').addEventListener('click', palRuleClick);
+  $('palExcList').addEventListener('click', palRuleClick);
+  $('palIncClear').addEventListener('click', function () {
+    if (!PAL.include.length) return;
+    PAL.include = []; PAL.dirty = true; PAL.closeArmed = false; palRefresh();
+    palMsg('ok', '「仅选择项」已清空：全部方块重新可用（排除项仍然生效）。');
+  });
+  $('palExcClear').addEventListener('click', function () {
+    if (!PAL.exclude.length) return;
+    PAL.exclude = []; PAL.dirty = true; PAL.closeArmed = false; palRefresh();
+  });
+  $('palMsg').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    var act = b.dataset.palact;
+    if (act === 'openExports') { waitApi(function () { api.open_exports(); }); }
+    else if (act === 'applyImport') palApplyImport();
+    else if (act === 'cancelImport') { PAL.pendingImport = null; palMsgHide(); }
+    else if (act === 'hideMsg') palMsgHide();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && PAL.open) palClose();
+  });
+
   /* ---------- 轮询 ---------- */
   // 【关键修复】预览状态和转换任务状态必须用两个独立变量记录。
   // 之前共用 prevStatus：预览完成后每次轮询都误判"刚完成"，把播放器
@@ -1188,7 +1730,7 @@
     }).catch(function () {});
   }
   setInterval(poll, 600);
-  waitApi(function () { appendLog(['[GUI] 界面就绪，选择 PMX 模型后点「开始转换」']); });
+  waitApi(function () { appendLog(['[GUI] 界面就绪，选择 PMX 模型后点「开始转换」']); palLoad(); });
 
   // [2026-11-07 拖放支持] WebView2 不给 JS 真实路径；pywebview 原生层
   // 截获后经 Python 端推送回来，这里按扩展名分发到对应卡片
