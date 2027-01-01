@@ -744,17 +744,30 @@ def main():
             print('[DROP] on_drop 异常:\n' + traceback.format_exc(), flush=True)
 
     def _setup_dom():
-        # 页面加载需要一点时间，注册失败就重试几次
-        for _ in range(25):
+        # [2027-01-01 修] 拖放失灵：pywebview 6 在 loaded 事件里会清空 window.dom._elements
+        # （DOM.__on_loaded），而 loaded 在 _pywebviewready 之后才触发；原来一启动就注册的
+        # drop 监听会被随后的清空抹掉 → pywebviewEventHandler 查不到 element 直接 return，
+        # 拖进来的文件静默丢失。
+        # 改为：等 loaded 触发（再留时间让清空线程跑完）→ 注册 → 复核仍在 _elements 里。
+        try:
+            window.events.loaded.wait(timeout=30)
+        except Exception:
+            pass
+        threading.Event().wait(0.5)
+        for _ in range(40):
             try:
-                # 注意：EventContainer 是属性式访问（events.drop），不是字典下标
-                window.dom.document.events.drop += on_drop
-                print('[DOM] drop 监听注册成功', flush=True)
-                return
+                if 'document' not in window.dom._elements:
+                    # 注意：EventContainer 是属性式访问（events.drop），不是字典下标
+                    window.dom.document.events.drop += on_drop
+                threading.Event().wait(0.25)
+                if 'document' in window.dom._elements:
+                    print('[DOM] drop 监听注册成功', flush=True)
+                    return
             except Exception:
                 import traceback
                 print('[DOM] 注册失败重试:\n' + traceback.format_exc(), flush=True)
-                threading.Event().wait(0.2)
+            threading.Event().wait(0.25)
+        print('[DOM] drop 监听注册失败：拖放暂不可用，请点击卡片用对话框选择文件', flush=True)
 
     webview.start(_setup_dom)
 

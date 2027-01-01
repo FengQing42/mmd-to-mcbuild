@@ -878,7 +878,10 @@
   /* ---------- 拖放（尽力拿路径；拿不到就提示用按钮） ---------- */
   function dragFile(f) {
     var p = f.path || f.pywebviewFullPath || '';
-    if (!p) { appendLog(['[GUI] 拖放拿不到文件路径，请点击卡片用对话框选择']); return; }
+    // [2027-01-01] WebView2 下 JS 拿不到路径属正常：真实路径由 pywebview 原生层
+    // 回填 pywebviewFullPath 后经 __acceptDroppedFiles 注入（见 app.py _setup_dom），
+    // 这里拿不到就静默跳过，不再误报「拿不到文件路径」。
+    if (!p) return;
     var name = (f.name || '').toLowerCase();
     if (name.slice(-4) === '.pmx') setPmx(p);
     else if (name.slice(-4) === '.vmd') setVmd(p);
