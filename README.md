@@ -30,7 +30,7 @@ python pmxvmd2litematic.py 知更鸟.pmx 动作.vmd 30 380
 ## 下载即用（推荐）
 
 不想装环境？到 [Releases](https://github.com/FengQing42/mmd-to-mcbuild/releases) 下载
-`MMD-to-MCBuild_v1.5_win64.zip`（约 330MB），解压后双击 **MMD转MC.exe** 即可：
+`MMD-to-MCBuild_v1.6_win64.zip`（约 330MB），解压后双击 **MMD转MC.exe** 即可：
 
 - **免安装**：自带便携版 Blender、Node.js 与 mmd_tools，不需要装 Python/Node/Blender
 - **图形界面**：文件拖放选模型 → 3D 实时预览拖进度条选姿势（或缩略图选帧）→ 一键转换

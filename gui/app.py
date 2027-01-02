@@ -472,7 +472,7 @@ class Api:
         if self._busy:
             return None
         result = webview.windows[0].create_file_dialog(
-            webview.OPEN_DIALOG,
+            webview.FileDialog.OPEN,
             allow_multiple=False,
             file_types=('PMX 模型 (*.pmx)', '所有文件 (*.*)'),
         )
@@ -482,7 +482,7 @@ class Api:
         if self._busy:
             return None
         result = webview.windows[0].create_file_dialog(
-            webview.OPEN_DIALOG,
+            webview.FileDialog.OPEN,
             allow_multiple=False,
             file_types=('VMD 动作 (*.vmd)', '所有文件 (*.*)'),
         )
@@ -677,7 +677,7 @@ class Api:
         try:
             if not path:
                 result = webview.windows[0].create_file_dialog(
-                    webview.OPEN_DIALOG,
+                    webview.FileDialog.OPEN,
                     allow_multiple=False,
                     file_types=('方块映射规则 (*.json)', '所有文件 (*.*)'),
                 )
