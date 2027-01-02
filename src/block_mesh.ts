@@ -39,6 +39,45 @@ const SATURATION_FLOOR = (() => {
     }
     return 0.0;
 })();
+
+/* [2027-01-02] mmd-to-mcbuild 体素 AO：OTS_VOXEL_AO=1 开启（默认关）。
+   对每个体素按 26 邻域遮蔽量压暗颜色（只降亮度、保色相），凹处/接缝变暗、凸面与薄片不变。
+   OTS_VOXEL_AO_STRENGTH 遮蔽强度（默认 0.5）；OTS_VOXEL_AO_BASE 平坦表面基准（默认 0.45）；
+   OTS_VOXEL_AO_MIN 最暗系数下限（默认 0.45）。 */
+const VOXEL_AO_ENABLED = process.env.OTS_VOXEL_AO === '1';
+const _aoEnvUnit = (name: string, fallback: number): number => {
+    const raw = process.env[name];
+    if (raw && /^\d+(\.\d+)?$/.test(raw)) {
+        const f = parseFloat(raw);
+        if (f >= 0.0 && f <= 1.0) {
+            return f;
+        }
+    }
+    return fallback;
+};
+const VOXEL_AO_STRENGTH = _aoEnvUnit('OTS_VOXEL_AO_STRENGTH', 0.5);
+const VOXEL_AO_BASE = _aoEnvUnit('OTS_VOXEL_AO_BASE', 0.45);
+const VOXEL_AO_MIN = _aoEnvUnit('OTS_VOXEL_AO_MIN', 0.45);
+const VOXEL_AO_NEIGHBOURS: Array<{ dx: number, dy: number, dz: number, w: number }> = (() => {
+    const list: Array<{ dx: number, dy: number, dz: number, w: number }> = [];
+    for (let dx = -1; dx <= 1; ++dx) {
+        for (let dy = -1; dy <= 1; ++dy) {
+            for (let dz = -1; dz <= 1; ++dz) {
+                if (dx === 0 && dy === 0 && dz === 0) {
+                    continue;
+                }
+                const n = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+                // 面邻居 1.0 / 边邻居 0.6 / 角邻居 0.3
+                list.push({ dx: dx, dy: dy, dz: dz, w: n === 1 ? 1.0 : (n === 2 ? 0.6 : 0.3) });
+            }
+        }
+    }
+    return list;
+})();
+const VOXEL_AO_TOTAL_W = 6 * 1.0 + 12 * 0.6 + 8 * 0.3;
+if (VOXEL_AO_ENABLED) {
+    console.log(`[OTS_VOXEL_AO] strength=${VOXEL_AO_STRENGTH} base=${VOXEL_AO_BASE} min=${VOXEL_AO_MIN}`);
+}
 import { AppError, ASSERT } from './util/error_util';
 import { LOGF } from './util/log_util';
 import { Vector3 } from './vector';
@@ -102,6 +141,38 @@ export class BlockMesh {
      * Before we turn a voxel into a block we have the opportunity to alter the voxel's colour.
      * This is where the colour accuracy bands colours together and where dithering is calculated.
      */
+    private _aoProbe = new Vector3(0, 0, 0);
+
+    /**
+     * [2027-01-02] mmd-to-mcbuild 体素 AO：26 邻域加权遮蔽 → 亮度系数（1.0 = 不变）。
+     * 遮蔽量超过平坦表面基准（VOXEL_AO_BASE）的部分才压暗，保证「平坦表面不变暗、凹处才暗」。
+     */
+    private _computeVoxelAO(voxel: Voxel): number {
+        if (!VOXEL_AO_ENABLED) {
+            return 1.0;
+        }
+        const p = voxel.position;
+        let occupied = 0;
+        for (let i = 0; i < VOXEL_AO_NEIGHBOURS.length; ++i) {
+            const n = VOXEL_AO_NEIGHBOURS[i];
+            this._aoProbe.set(p.x + n.dx, p.y + n.dy, p.z + n.dz);
+            if (this._voxelMesh.isVoxelAt(this._aoProbe)) {
+                occupied += n.w;
+            }
+        }
+        const occlusion = occupied / VOXEL_AO_TOTAL_W;
+        const span = 1.0 - VOXEL_AO_BASE;
+        if (span <= 0.0 || occlusion <= VOXEL_AO_BASE) {
+            return 1.0;
+        }
+        let above = (occlusion - VOXEL_AO_BASE) / span;
+        if (above > 1.0) {
+            above = 1.0;
+        }
+        const factor = 1.0 - VOXEL_AO_STRENGTH * above;
+        return factor < VOXEL_AO_MIN ? VOXEL_AO_MIN : factor;
+    }
+
     private _getFinalVoxelColour(voxel: Voxel, blockMeshParams: AssignParams.Input) {
         /* [2026-11-20] mmd-to-mcbuild 方案①：饱和度提升（环境变量 OTS_SAT，默认 1.0）。
            在分 bin/抖动之前应用，治"高明度淡色（如知更鸟头发淡蓝）在色板空洞区塌缩成灰白"。 */
@@ -111,6 +182,18 @@ export class BlockMesh {
         }
         if (SATURATION_FLOOR > 0.0) {
             voxelColour = RGBAUtil.pastelFloor(voxelColour, SATURATION_FLOOR);
+        }
+        /* [2027-01-02] mmd-to-mcbuild 体素 AO：按邻域遮蔽压暗（OTS_VOXEL_AO=1，默认关）。 */
+        if (VOXEL_AO_ENABLED) {
+            const ao = this._computeVoxelAO(voxel);
+            if (ao < 1.0) {
+                voxelColour = {
+                    r: voxelColour.r * ao,
+                    g: voxelColour.g * ao,
+                    b: voxelColour.b * ao,
+                    a: voxelColour.a,
+                };
+            }
         }
 
         const binnedColour = RGBAUtil.bin(voxelColour, blockMeshParams.resolution);
