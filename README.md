@@ -43,9 +43,17 @@ python pmxvmd2litematic.py 知更鸟.pmx 动作.vmd 30 380
   <img src="docs/images/models.jpg" alt="已验证模型：知更鸟（改）、少女、知更鸟·晴歌、八重神子、菲林斯" width="100%">
 </p>
 
-| 图形界面：拖放选文件 → 调高度/帧号 → 3D 预览 → 一键转换 | 方块映射表：303 个方块逐一「仅选择 / 排除」 |
-|---|---|
-| <img src="docs/images/gui.png" alt="MMD to MC Build 图形界面"> | <img src="docs/images/palette.png" alt="方块映射表弹窗"> |
+**图形界面**：拖放选文件 → 调高度/帧号 → 3D 预览 → 一键转换
+
+<p align="center">
+  <img src="docs/images/gui.png" alt="MMD to MC Build 图形界面" width="860">
+</p>
+
+**方块映射表**：303 个方块逐一「仅选择 / 排除」
+
+<p align="center">
+  <img src="docs/images/palette.png" alt="方块映射表弹窗" width="860">
+</p>
 
 > 截图取自 380 格「少女」的实际转换界面（文件路径已隐去）；模型正视图按方块图标平均色投影渲染，不代表游戏内光影效果。
 
