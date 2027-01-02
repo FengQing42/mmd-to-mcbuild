@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/icon.png" alt="MMD to MC Build" width="140">
+</p>
+
 <h1>
   <p align="center">
     MMD to MC Build<br>
@@ -26,6 +30,24 @@ python pmxvmd2litematic.py 知更鸟.pmx 动作.vmd 30 380
 - **本地隐私**：模型文件不经过任何第三方服务器
 
 已验证模型：崩坏：星穹铁道 知更鸟（站立动作 + 爱心姿势），380 格 / 14.9 万方块，游戏内 Litematica 加载正常。
+
+## 效果展示
+
+<p align="center">
+  <img src="docs/images/cover.jpg" alt="MMD to MC Build" width="820">
+</p>
+
+**380 格实测模型（正视图，5 个模型全部转换通过）**
+
+<p align="center">
+  <img src="docs/images/models.jpg" alt="已验证模型：知更鸟（改）、少女、知更鸟·晴歌、八重神子、菲林斯" width="100%">
+</p>
+
+| 图形界面：拖放选文件 → 调高度/帧号 → 3D 预览 → 一键转换 | 方块映射表：303 个方块逐一「仅选择 / 排除」 |
+|---|---|
+| <img src="docs/images/gui.png" alt="MMD to MC Build 图形界面"> | <img src="docs/images/palette.png" alt="方块映射表弹窗"> |
+
+> 截图取自 380 格「少女」的实际转换界面（文件路径已隐去）；模型正视图按方块图标平均色投影渲染，不代表游戏内光影效果。
 
 ## 下载即用（推荐）
 
